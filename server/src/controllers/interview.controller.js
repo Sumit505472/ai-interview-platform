@@ -1,6 +1,8 @@
 import {
   advanceHRInterview,
+  getInterviewReport,
   getHRInterviewState,
+  getInterviewHistory,
   startHrInterview,
   submitHRAnswer,
 } from "../services/interview.service.js";
@@ -130,6 +132,38 @@ export const getHRInterviewStateController = async (req, res) => {
     return res.status(statusCode).json({
       success: false,
       message: statusCode < 500 ? error.message : "Unable to retrieve interview state",
+    });
+  }
+};
+
+export const getInterviewReportController = async (req, res) => {
+  try {
+    const result = await getInterviewReport({
+      userId: req.user._id,
+      interviewId: req.params.id,
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (error) {
+    const statusCode = error.statusCode || 500;
+    return res.status(statusCode).json({
+      success: false,
+      message: statusCode < 500 ? error.message : "Unable to retrieve interview report",
+    });
+  }
+};
+
+export const getInterviewHistoryController = async (req, res) => {
+  try {
+    const result = await getInterviewHistory({
+      userId: req.user._id,
+      query: req.query || {},
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (error) {
+    const statusCode = error.statusCode || 500;
+    return res.status(statusCode).json({
+      success: false,
+      message: statusCode < 500 ? error.message : "Unable to retrieve interview history",
     });
   }
 };

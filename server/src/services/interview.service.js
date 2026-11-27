@@ -507,7 +507,7 @@ const evaluationView = (answer) => answer ? ({
   improvements: answer.improvements,
 }) : null;
 
-const validateOwnedHrInterviewId = async (interviewId, userId) => {
+const validateOwnedInterviewId = async (interviewId, userId) => {
   if (!mongoose.Types.ObjectId.isValid(interviewId)) {
     throw createServiceError("Invalid interview ID format", 400);
   }
@@ -515,6 +515,11 @@ const validateOwnedHrInterviewId = async (interviewId, userId) => {
   if (!interview) {
     throw createServiceError("Interview not found", 404);
   }
+  return interview;
+};
+
+const validateOwnedHrInterviewId = async (interviewId, userId) => {
+  const interview = await validateOwnedInterviewId(interviewId, userId);
   if (interview.type !== "HR") {
     throw createServiceError("This endpoint supports HR interviews only", 409);
   }
@@ -801,5 +806,207 @@ export const getHRInterviewState = async ({ userId, interviewId }) => {
     answeredQuestionCount,
     totalQuestionCount: interview.totalQuestions,
     ...(interview.status === "COMPLETED" ? { overallScore: interview.overallScore } : {}),
+  };
+};
+
+const roundToTwo = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+const uniqueNonEmptyStrings = (values) => {
+  const seen = new Set();
+  return (Array.isArray(values) ? values : []).reduce((result, value) => {
+    if (typeof value !== "string") return result;
+    const cleaned = value.trim();
+    if (!cleaned || seen.has(cleaned)) return result;
+    seen.add(cleaned);
+    result.push(cleaned);
+    return result;
+  }, []);
+};
+
+export const getInterviewReport = async ({ userId, interviewId }) => {
+  const interview = await validateOwnedInterviewId(interviewId, userId);
+  if (interview.status !== "COMPLETED") {
+    throw createServiceError("Interview report is available after completion", 409);
+  }
+
+  const [questions, answers] = await Promise.all([
+    InterviewQuestion.find({ interview: interview._id }).sort({ order: 1 }).lean(),
+    InterviewAnswer.find({ interview: interview._id }).lean(),
+  ]);
+  const answersByQuestion = new Map(answers.map((answer) => [String(answer.question), answer]));
+
+  const completeData = questions.length === interview.totalQuestions &&
+    answers.length === interview.totalQuestions &&
+    questions.every((question, index) => (
+      question.order === index + 1 &&
+      question.status === "ANSWERED" &&
+      answersByQuestion.has(String(question._id))
+    ));
+  if (!completeData) {
+    throw createServiceError("Interview report data is incomplete", 409);
+  }
+
+  const criterionFields = ["relevance", "clarity", "structure", "completeness"];
+  const questionResults = questions.map((question) => {
+    const answer = answersByQuestion.get(String(question._id));
+    if (
+      !Number.isFinite(answer.score) || answer.score < 0 || answer.score > 100 ||
+      !criterionFields.every((field) => (
+        Number.isFinite(answer[field]) && answer[field] >= 0 && answer[field] <= 25
+      ))
+    ) {
+      throw createServiceError("Interview report contains invalid saved scores", 409);
+    }
+
+    return {
+      questionId: question._id,
+      order: question.order,
+      question: question.question,
+      category: question.category,
+      candidateAnswer: answer.answer,
+      score: answer.score,
+      relevance: answer.relevance,
+      clarity: answer.clarity,
+      structure: answer.structure,
+      completeness: answer.completeness,
+      feedback: answer.feedback,
+      strengths: uniqueNonEmptyStrings(answer.strengths || []),
+      improvements: uniqueNonEmptyStrings(answer.improvements || []),
+    };
+  });
+
+  const performanceBreakdown = {};
+  for (const field of criterionFields) {
+    const average = answers.reduce((sum, answer) => sum + answer[field], 0) / answers.length;
+    const capitalizedField = `${field[0].toUpperCase()}${field.slice(1)}`;
+    performanceBreakdown[`average${capitalizedField}`] = roundToTwo(average);
+    performanceBreakdown[`average${capitalizedField}Percentage`] = roundToTwo(average * 4);
+  }
+
+  const orderedResults = [...questionResults].sort((a, b) => a.order - b.order);
+  const highestScoringQuestion = orderedResults.reduce((best, question) => (
+    question.score > best.score ? question : best
+  ));
+  const lowestScoringQuestion = orderedResults.reduce((worst, question) => (
+    question.score < worst.score ? question : worst
+  ));
+  const startedAt = new Date(interview.startedAt);
+  const completedAt = new Date(interview.completedAt);
+  if (!Number.isFinite(startedAt.getTime()) || !Number.isFinite(completedAt.getTime())) {
+    throw createServiceError("Interview report is missing valid timestamps", 409);
+  }
+  const durationInSeconds = Math.max(0, Math.round((completedAt - startedAt) / 1000));
+
+  return {
+    interview: {
+      interviewId: interview._id,
+      type: interview.type,
+      difficulty: interview.difficulty,
+      totalQuestions: interview.totalQuestions,
+      answeredQuestions: answers.length,
+      status: interview.status,
+      overallScore: interview.overallScore,
+      startedAt: interview.startedAt,
+      completedAt: interview.completedAt,
+      durationInSeconds,
+    },
+    performanceBreakdown,
+    questions: questionResults,
+    aggregateStrengths: uniqueNonEmptyStrings(questionResults.flatMap((item) => item.strengths)),
+    aggregateImprovements: uniqueNonEmptyStrings(questionResults.flatMap((item) => item.improvements)),
+    highestScoringQuestion: {
+      questionId: highestScoringQuestion.questionId,
+      order: highestScoringQuestion.order,
+      question: highestScoringQuestion.question,
+      score: highestScoringQuestion.score,
+    },
+    lowestScoringQuestion: {
+      questionId: lowestScoringQuestion.questionId,
+      order: lowestScoringQuestion.order,
+      question: lowestScoringQuestion.question,
+      score: lowestScoringQuestion.score,
+    },
+  };
+};
+
+const HISTORY_TYPES = ["HR", "TECHNICAL"];
+const HISTORY_STATUSES = ["IN_PROGRESS", "COMPLETED", "ABANDONED"];
+
+const parsePaginationValue = (value, name, defaultValue, maximum = Number.MAX_SAFE_INTEGER) => {
+  if (value === undefined) return defaultValue;
+  if (typeof value !== "string" || !/^\d+$/.test(value.trim())) {
+    throw createServiceError(`${name} must be a positive integer`, 400);
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum) {
+    throw createServiceError(`${name} must be between 1 and ${maximum}`, 400);
+  }
+  return parsed;
+};
+
+const parseHistoryFilter = (value, name, allowedValues) => {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !allowedValues.includes(value.trim())) {
+    throw createServiceError(`Invalid ${name} filter`, 400);
+  }
+  return value.trim();
+};
+
+export const getInterviewHistory = async ({ userId, query = {} }) => {
+  const page = parsePaginationValue(query.page, "page", 1);
+  const limit = parsePaginationValue(query.limit, "limit", 10, 50);
+  if (!Number.isSafeInteger((page - 1) * limit)) {
+    throw createServiceError("page and limit exceed supported pagination range", 400);
+  }
+  const type = parseHistoryFilter(query.type, "type", HISTORY_TYPES);
+  const status = parseHistoryFilter(query.status, "status", HISTORY_STATUSES);
+  const difficulty = parseHistoryFilter(query.difficulty, "difficulty", DIFFICULTIES);
+  const filter = { user: userId };
+  if (type) filter.type = type;
+  if (status) filter.status = status;
+  if (difficulty) filter.difficulty = difficulty;
+
+  const skip = (page - 1) * limit;
+  const [totalItems, interviews] = await Promise.all([
+    Interview.countDocuments(filter),
+    Interview.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+  ]);
+
+  const interviewIds = interviews.map((interview) => interview._id);
+  let countsByInterview = new Map();
+  if (interviewIds.length) {
+    const counts = await InterviewAnswer.aggregate([
+      { $match: { interview: { $in: interviewIds } } },
+      { $group: { _id: "$interview", answeredQuestions: { $sum: 1 } } },
+    ]);
+    countsByInterview = new Map(counts.map((item) => [String(item._id), item.answeredQuestions]));
+  }
+
+  const items = interviews.map((interview) => ({
+    interviewId: interview._id,
+    type: interview.type,
+    difficulty: interview.difficulty,
+    totalQuestions: interview.totalQuestions,
+    answeredQuestions: countsByInterview.get(String(interview._id)) || 0,
+    status: interview.status,
+    overallScore: interview.overallScore,
+    startedAt: interview.startedAt,
+    completedAt: interview.completedAt,
+  }));
+  const totalPages = Math.ceil(totalItems / limit);
+
+  return {
+    interviews: items,
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages,
+      hasNextPage: page < totalPages,
+    },
   };
 };
