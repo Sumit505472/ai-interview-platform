@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser"
 import authRoutes from "../src/routes/auth.routes.js"
 import resumeRoutes from "../src/routes/resume.routes.js"
 import resumeAnalysisRoutes from "../src/routes/resumeAnalysis.routes.js"
+import interviewRoutes from "../src/routes/interview.routes.js"
 import DBConnection from "./config/db.js"
 import cors from "cors"
 
@@ -31,6 +32,7 @@ DBConnection()
 app.use("/api/auth", authRoutes)
 app.use("/api/resume", resumeRoutes)
 app.use("/api/resume", resumeAnalysisRoutes)
+app.use("/api/interviews", interviewRoutes)
 
 app.use((error, _req, res, _next) => {
     if (error.code === "LIMIT_FILE_SIZE") {

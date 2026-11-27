@@ -1,9 +1,7 @@
 import mongoose from "mongoose";
-import ai from "../config/gemini.js";
+import ai, { GEMINI_MODEL } from "../config/gemini.js";
 import Resume from "../models/Resume.js";
 import ResumeAnalysis from "../models/ResumeAnalysis.js";
-
-const GEMINI_MODEL = "gemini-2.5-flash";
 
 const createServiceError = (message, statusCode) => {
   const error = new Error(message);
