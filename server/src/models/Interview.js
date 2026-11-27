@@ -66,6 +66,7 @@ const interviewSchema = new mongoose.Schema(
 
 interviewSchema.index({ user: 1, startedAt: -1 });
 interviewSchema.index({ user: 1, status: 1 });
+interviewSchema.index({ user: 1, createdAt: -1, _id: -1 });
 
 const Interview = mongoose.model("Interview", interviewSchema);
 

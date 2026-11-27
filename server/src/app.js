@@ -1,15 +1,12 @@
 import express from "express"
-import dotenv from "dotenv"
 import cookieParser from "cookie-parser"
+import mongoose from "mongoose"
 import authRoutes from "../src/routes/auth.routes.js"
 import resumeRoutes from "../src/routes/resume.routes.js"
 import resumeAnalysisRoutes from "../src/routes/resumeAnalysis.routes.js"
 import interviewRoutes from "../src/routes/interview.routes.js"
-import DBConnection from "./config/db.js"
 import cors from "cors"
 
-
-dotenv.config()
 const app=express()
 
 
@@ -22,7 +19,18 @@ credentials: true,
 
 app.use(express.json())
 app.use(cookieParser())
-DBConnection()
+
+app.get("/api/health", (_req, res) => {
+    return res.status(200).json({ success: true, status: "ok" })
+})
+
+app.get("/api/ready", (_req, res) => {
+    const ready = mongoose.connection.readyState === 1
+    return res.status(ready ? 200 : 503).json({
+        success: ready,
+        status: ready ? "ready" : "not_ready",
+    })
+})
 
 
 
