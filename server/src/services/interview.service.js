@@ -801,7 +801,11 @@ export const getHRInterviewState = async ({ userId, interviewId }) => {
   return {
     interview: interviewMetadata(interview),
     currentQuestion: currentQuestion
-      ? { ...questionView(currentQuestion), evaluation: evaluationView(answer) }
+      ? {
+          ...questionView(currentQuestion),
+          answer: answer?.answer ?? null,
+          evaluation: evaluationView(answer),
+        }
       : null,
     answeredQuestionCount,
     totalQuestionCount: interview.totalQuestions,

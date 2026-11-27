@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "./components/layout/AppLayout";
 import { Landing } from "./pages/Landing/Landing";
@@ -9,7 +10,10 @@ import { Resume } from "./pages/Resume/Resume";
 import { ResumeDetails } from "./pages/Resume/ResumeDetails";
 import { ResumeAnalysis } from "./pages/ResumeAnalysis/ResumeAnalysis";
 import { HRInterview } from "./pages/Interview/HRInterview";
-import { HRInterviewSession } from "./pages/Interview/HRInterviewSession";
+import { Loading } from "./components/common/States";
+
+const InterviewReport = lazy(() => import("./pages/Interview/InterviewReport").then((module) => ({ default: module.InterviewReport })));
+const HRInterviewSession = lazy(() => import("./pages/Interview/HRInterviewSession").then((module) => ({ default: module.HRInterviewSession })));
 export default function App() {
   const applicationRoutes = [
     ["/practice", "Practice", "Practice sessions coming next."],
@@ -27,8 +31,9 @@ export default function App() {
         <Route path="/resume" element={<Resume />} />
         <Route path="/resume/:id/analysis" element={<ResumeAnalysis />} />
         <Route path="/resume/:id" element={<ResumeDetails />} />
+        <Route path="/interviews/:id/report" element={<Suspense fallback={<Loading label="Loading interview report" />}><InterviewReport /></Suspense>} />
         <Route path="/interviews" element={<HRInterview />} />
-        <Route path="/interview/hr/:id" element={<HRInterviewSession />} />
+        <Route path="/interview/hr/:id" element={<Suspense fallback={<Loading label="Loading interview session" />}><HRInterviewSession /></Suspense>} />
         {applicationRoutes.map(([path, title, description]) => (
           <Route
             key={path}

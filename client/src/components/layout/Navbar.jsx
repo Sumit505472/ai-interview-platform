@@ -23,6 +23,8 @@ export function Navbar({ onMenuClick, isSidebarOpen }) {
           : "Resume Details"
         : pathname.startsWith("/interview/hr/")
           ? "HR Mock Interview"
+          : /^\/interviews\/[^/]+\/report$/.test(pathname)
+            ? "Interview Report"
           : routeTitles[pathname] || "Workspace";
 
   return (
