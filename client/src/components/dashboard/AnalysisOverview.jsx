@@ -57,14 +57,22 @@ export function AnalysisOverview({
               : "Upload a resume to get personalized AI feedback."}
           </p>
           {resume && (
-            <button
-              className="inline-flex items-center justify-center gap-2 rounded-[7px] bg-coral px-4 py-3 text-[13px] font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#dc5c42] disabled:cursor-wait disabled:opacity-70"
-              type="button"
-              onClick={onAnalyze}
-              disabled={analyzing}
-            >
-              {analyzing ? "Analyzing…" : "Analyze resume"}
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                className="inline-flex items-center justify-center gap-2 rounded-[7px] bg-coral px-4 py-3 text-[13px] font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#dc5c42] disabled:cursor-wait disabled:opacity-70"
+                type="button"
+                onClick={onAnalyze}
+                disabled={analyzing}
+              >
+                {analyzing ? "Analyzing…" : "Analyze resume"}
+              </button>
+              <Link
+                className="inline-flex items-center gap-1 text-[12px] font-bold text-[#397055] hover:text-coral"
+                to={`/resume/${resume._id}/analysis`}
+              >
+                Open analysis page <ArrowUpRight size={14} />
+              </Link>
+            </div>
           )}
           {analysisError && (
             <p className="max-w-[300px] text-xs text-[#bd5040]" role="alert">

@@ -1,165 +1,315 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import {
+  ArrowLeft,
   BrainCircuit,
   Check,
   Lightbulb,
+  LoaderCircle,
+  RefreshCw,
   ShieldCheck,
+  Sparkles,
   TrendingUp,
   X,
 } from "lucide-react";
+import { Button } from "../../components/common/Button";
+import { PageHeader } from "../../components/common/PageHeader";
 import {
-  BarChart,
-  Bar,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-  Tooltip,
-} from "recharts";
-import api from "../../services/api";
-import {
-  EmptyState,
-  ErrorState,
-  Loading,
-} from "../../components/common/States";
+  analyzeResume,
+  getSavedResumeAnalysis,
+} from "../../services/resumeAnalysis";
+
 export function ResumeAnalysis() {
   const { id } = useParams();
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api
-      .get(`/api/resume/${id}/analysis`)
-      .then(({ data }) => setAnalysis(data.analysis))
-      .catch((err) =>
-        setError(
-          err.response?.data?.message || "Unable to fetch resume analysis",
-        ),
-      )
-      .finally(() => setLoading(false));
+  const [notAnalyzed, setNotAnalyzed] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
+
+  const loadAnalysis = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    setNotAnalyzed(false);
+    try {
+      setAnalysis(await getSavedResumeAnalysis(id));
+    } catch (error) {
+      const isMissingAnalysis =
+        error.response?.status === 404 &&
+        error.response?.data?.message === "Resume analysis not found";
+      if (isMissingAnalysis) {
+        setAnalysis(null);
+        setNotAnalyzed(true);
+      } else {
+        setLoadError(getErrorMessage(error, "Unable to load this resume analysis."));
+      }
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
-  if (loading) return <Loading label="Loading analysis" />;
-  if (error)
-    return error === "Resume analysis not found" ? (
-      <EmptyState
-        title="Analysis not ready yet."
-        description="Analyze this resume first, then your preparation signals will appear here."
-      />
-    ) : (
-      <ErrorState message={error} />
-    );
-  if (!analysis)
-    return (
-      <EmptyState
-        title="No analysis available."
-        description="There is no saved analysis for this resume yet."
-      />
-    );
-  const chartData = [{ name: "Score", value: analysis.overallScore }];
+
+  useEffect(() => {
+    loadAnalysis();
+  }, [loadAnalysis]);
+
+  const runAnalysis = async () => {
+    if (analyzing) return;
+    setAnalyzing(true);
+    setAnalysisError("");
+    try {
+      const updatedAnalysis = await analyzeResume(id);
+      if (!updatedAnalysis) {
+        throw new Error("Analysis completed without returning a result. Try reloading the page.");
+      }
+      setAnalysis(updatedAnalysis);
+      setNotAnalyzed(false);
+    } catch (error) {
+      setAnalysisError(
+        getErrorMessage(error, "Unable to analyze this resume. Please try again."),
+      );
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
   return (
-    <>
-      <div className="mb-9 flex flex-col items-start justify-between gap-5 min-[521px]:flex-row min-[521px]:items-center">
-        <div>
-          <span className="inline-flex items-center gap-[7px] font-mono text-[11px] tracking-[0.04em] text-muted uppercase">
-            <BrainCircuit size={14} /> AI resume analysis
+    <div className="grid gap-6">
+      <PageHeader
+        title="AI resume analysis"
+        description="Review the signals and recommendations generated from your resume."
+        action={
+          <Link
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[7px] border border-[#dce2de] px-[15px] text-[13px] font-bold text-ink transition-colors hover:bg-[#f1f4f1]"
+            to={`/resume/${id}`}
+          >
+            <ArrowLeft size={16} /> Resume details
+          </Link>
+        }
+      />
+
+      {loading ? (
+        <AnalysisPageSkeleton />
+      ) : loadError ? (
+        <section className="flex min-h-[280px] flex-col items-center justify-center gap-4 rounded-xl border border-[#ead8d3] bg-surface p-6 text-center">
+          <ErrorMessage message={loadError} />
+          <Button type="button" variant="secondary" className="gap-2" onClick={loadAnalysis}>
+            <RefreshCw size={15} /> Try again
+          </Button>
+        </section>
+      ) : notAnalyzed || !analysis ? (
+        <section className="flex min-h-[310px] flex-col items-center justify-center gap-4 rounded-xl border border-line bg-surface p-6 text-center shadow-[0_7px_20px_rgba(23,33,38,0.025)]">
+          <span className="flex size-12 items-center justify-center rounded-full bg-[#fbe5de] text-coral">
+            <Sparkles size={22} />
           </span>
-          <h1 className="my-[10px] font-display text-[28px] tracking-[-0.05em] sm:text-[32px]">Your resume, decoded.</h1>
-          <p className="text-sm text-muted">A clear read on what is working and where to focus next.</p>
-        </div>
-        <span className="rounded-full bg-[#e7ece6] px-3 py-2 font-mono text-[10px] text-[#5b7869]">{analysis.model}</span>
-      </div>
-      <section className="grid gap-4 min-[801px]:grid-cols-[1fr_1.35fr]">
-        <div className="relative flex min-h-[210px] justify-between overflow-hidden bg-navy p-7 text-white sm:min-h-[230px]">
           <div>
-            <span className="inline-flex items-center gap-[7px] font-mono text-[11px] tracking-[0.04em] text-[#9ab0b1] uppercase">Overall score</span>
-            <strong className="mt-[25px] block font-display text-[48px] font-bold tracking-[-0.08em] sm:text-[58px]">
-              {analysis.overallScore}
-              <small className="ml-1.5 font-mono text-[13px] tracking-normal text-[#95acad]">/100</small>
-            </strong>
-            <span className="flex items-center gap-[5px] text-[11px] text-[#a5c8ac]">
-              <TrendingUp size={15} /> Your starting point
-            </span>
+            <h2 className="font-display text-xl">Not analyzed yet</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
+              Run an AI analysis to see a resume summary, strengths, skill gaps, and ATS feedback.
+            </p>
           </div>
-          <div className="h-40 w-[110px] sm:w-[150px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <XAxis dataKey="name" hide />
-                <YAxis domain={[0, 100]} hide />
-                <Tooltip cursor={false} />
-              </BarChart>
-            </ResponsiveContainer>
+          {analysisError && <ErrorMessage message={analysisError} />}
+          <AnalyzeButton analyzing={analyzing} onClick={runAnalysis} />
+        </section>
+      ) : (
+        <>
+          {analysisError && (
+            <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-[#ead8d3] bg-[#fff8f6] p-4 sm:flex-row sm:items-center">
+              <ErrorMessage message={analysisError} />
+              <Button
+                type="button"
+                variant="secondary"
+                className="shrink-0 gap-2"
+                onClick={runAnalysis}
+                disabled={analyzing}
+              >
+                <RefreshCw size={14} /> Retry analysis
+              </Button>
+            </div>
+          )}
+
+          <section className="grid gap-4 lg:grid-cols-[minmax(250px,0.72fr)_minmax(0,1.28fr)]">
+            <ScoreCard analysis={analysis} />
+            <section className="rounded-xl border border-line bg-surface p-5 shadow-[0_7px_20px_rgba(23,33,38,0.025)] sm:p-7">
+              <SectionEyebrow icon={BrainCircuit}>Resume summary</SectionEyebrow>
+              <h2 className="mt-4 font-display text-xl leading-relaxed text-ink sm:text-2xl">
+                {analysis.summary}
+              </h2>
+              {analysis.model && (
+                <p className="mt-5 text-xs text-muted">Generated with {analysis.model}</p>
+              )}
+            </section>
+          </section>
+
+          <section className="grid gap-3 sm:grid-cols-2" aria-label="Resume signals">
+            <SignalCard
+              title="Strengths"
+              icon={Check}
+              items={analysis.strengths}
+              tone="positive"
+            />
+            <SignalCard
+              title="Weaknesses"
+              icon={X}
+              items={analysis.weaknesses}
+              tone="negative"
+            />
+            <SignalCard
+              title="Missing skills"
+              icon={Lightbulb}
+              items={analysis.missingSkills}
+              tone="warning"
+            />
+            <SignalCard
+              title="Improvement suggestions"
+              icon={TrendingUp}
+              items={analysis.suggestions}
+              tone="neutral"
+            />
+          </section>
+
+          <section className="grid gap-5 rounded-xl border border-line bg-surface p-5 shadow-[0_7px_20px_rgba(23,33,38,0.025)] sm:grid-cols-[minmax(160px,0.65fr)_minmax(0,1.35fr)] sm:items-start sm:p-7">
+            <div>
+              <SectionEyebrow icon={ShieldCheck}>ATS feedback</SectionEyebrow>
+              <h2 className="mt-3 font-display text-xl">Applicant tracking systems</h2>
+            </div>
+            <p className="whitespace-pre-line text-sm leading-7 text-[#536167]">
+              {analysis.atsFeedback || "No ATS feedback was returned for this analysis."}
+            </p>
+          </section>
+
+          <div className="flex justify-end">
+            <AnalyzeButton analyzing={analyzing} onClick={runAnalysis} label="Run analysis again" />
           </div>
-        </div>
-        <div className="flex flex-col justify-center border border-line bg-surface p-[18px] sm:p-[27px]">
-          <span className="inline-flex items-center gap-[7px] font-mono text-[11px] tracking-[0.04em] text-muted uppercase">Executive summary</span>
-          <h2 className="my-4 max-w-[530px] font-display text-xl leading-[1.4]">{analysis.summary}</h2>
-          <p className="text-xs text-muted">Generated by {analysis.model} and saved to your workspace.</p>
-        </div>
-      </section>
-      <div className="mt-4 grid grid-cols-1 gap-3 min-[801px]:grid-cols-2">
-        <AnalysisList
-          title="Strengths"
-          icon={Check}
-          items={analysis.strengths}
-          tone="positive"
-        />
-        <AnalysisList
-          title="Weaknesses"
-          icon={X}
-          items={analysis.weaknesses}
-          tone="negative"
-        />
-        <AnalysisList
-          title="Missing skills"
-          icon={Lightbulb}
-          items={analysis.missingSkills}
-          tone="warning"
-        />
-        <AnalysisList
-          title="Suggestions"
-          icon={TrendingUp}
-          items={analysis.suggestions}
-          tone="neutral"
-        />
-      </div>
-      <section className="mt-4 grid items-start gap-6 border border-line bg-surface p-[18px] sm:p-[27px] min-[801px]:grid-cols-[1fr_2fr] min-[801px]:gap-10">
-        <div>
-          <span className="inline-flex items-center gap-[7px] font-mono text-[11px] tracking-[0.04em] text-muted uppercase">
-            <ShieldCheck size={14} /> ATS feedback
-          </span>
-          <h2 className="mt-3 font-display text-[19px]">Make it easier to find you.</h2>
-        </div>
-        <p className="text-[13px] leading-[1.8] text-muted">{analysis.atsFeedback}</p>
-      </section>
-    </>
+        </>
+      )}
+    </div>
   );
 }
-const analysisToneClasses = {
-  positive: "bg-[#e0eee2] text-[#579264]",
-  negative: "bg-[#f9dfdc] text-[#c55b51]",
-  warning: "bg-[#f8ebd1] text-[#a77a30]",
-  neutral: "bg-[#e6e7f0] text-[#5d668c]",
-};
 
-function AnalysisList({ title, icon: Icon, items = [], tone }) {
+function ScoreCard({ analysis }) {
+  const score = Number(analysis.overallScore);
+  const safeScore = Number.isFinite(score) ? Math.min(100, Math.max(0, score)) : 0;
+
   return (
-    <article className="min-h-[170px] border border-line bg-surface p-[21px]">
-      <div className="flex items-center gap-[9px]">
-        <span className={`flex size-[25px] shrink-0 items-center justify-center rounded-full ${analysisToneClasses[tone] || analysisToneClasses.neutral}`}>
-          <Icon size={16} />
-        </span>
-        <h3 className="font-display text-sm">{title}</h3>
-        <span className="ml-auto font-mono text-[11px] text-muted">{items.length}</span>
+    <section className="grid content-start gap-5 rounded-xl bg-navy p-5 text-white shadow-[0_12px_30px_rgba(23,33,38,0.1)] sm:p-7">
+      <SectionEyebrow icon={TrendingUp} light>
+        Overall score
+      </SectionEyebrow>
+      <div className="flex items-baseline gap-2">
+        <strong className="font-display text-6xl font-bold tracking-[-0.07em]">
+          {analysis.overallScore}
+        </strong>
+        <span className="font-mono text-sm text-[#a8bbba]">/ 100</span>
       </div>
-      {items.length ? (
-        <ul className="mt-[19px] grid list-none gap-[9px] p-0">
-          {items.map((item) => (
-            <li className="relative pl-[14px] text-xs leading-[1.5] text-muted before:absolute before:top-[7px] before:left-0 before:size-1 before:rounded-full before:bg-current before:content-['']" key={item}>{item}</li>
+      <div>
+        <div className="mb-2 flex justify-between text-[11px] text-[#a8bbba]">
+          <span>Resume score</span>
+          <span>{safeScore}%</span>
+        </div>
+        <progress
+          className="progress progress-primary h-2 w-full bg-[#395157]"
+          value={safeScore}
+          max="100"
+          aria-label={`Overall resume score: ${safeScore} out of 100`}
+        />
+      </div>
+    </section>
+  );
+}
+
+function SignalCard({ title, icon: Icon, items = [], tone }) {
+  const tones = {
+    positive: "bg-[#e0eee2] text-[#579264]",
+    negative: "bg-[#f9dfdc] text-[#c55b51]",
+    warning: "bg-[#f8ebd1] text-[#a77a30]",
+    neutral: "bg-[#e6e7f0] text-[#5d668c]",
+  };
+  const signals = Array.isArray(items) ? items : [];
+
+  return (
+    <article className="min-w-0 rounded-xl border border-line bg-surface p-5 shadow-[0_7px_20px_rgba(23,33,38,0.025)] sm:p-6">
+      <div className="flex items-center gap-2.5">
+        <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${tones[tone]}`}>
+          <Icon size={17} />
+        </span>
+        <h2 className="font-display text-base">{title}</h2>
+        <span className="ml-auto font-mono text-[11px] text-muted">{signals.length}</span>
+      </div>
+      {signals.length ? (
+        <ul className="mt-5 grid gap-3">
+          {signals.map((item, index) => (
+            <li className="flex gap-2.5 text-sm leading-relaxed text-[#536167]" key={`${item}-${index}`}>
+              <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-current opacity-50" />
+              <span>{item}</span>
+            </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-5 text-xs text-muted">No signals here yet.</p>
+        <p className="mt-5 text-sm text-muted">No items were returned in this section.</p>
       )}
     </article>
   );
+}
+
+function SectionEyebrow({ icon: Icon, children, light = false }) {
+  return (
+    <span className={`inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] ${light ? "text-[#a8bbba]" : "text-[#6e8179]"}`}>
+      <Icon size={15} /> {children}
+    </span>
+  );
+}
+
+function AnalyzeButton({ analyzing, onClick, label = "Analyze resume" }) {
+  return (
+    <Button
+      type="button"
+      className="gap-2 bg-coral text-white hover:bg-[#dc5c42]"
+      onClick={onClick}
+      disabled={analyzing}
+    >
+      {analyzing ? (
+        <LoaderCircle className="animate-spin" size={16} />
+      ) : (
+        <Sparkles size={16} />
+      )}
+      {analyzing ? "Analyzing resume…" : label}
+    </Button>
+  );
+}
+
+function ErrorMessage({ message }) {
+  return (
+    <p className="max-w-xl text-sm leading-relaxed text-[#a94438]" role="alert">
+      {message}
+    </p>
+  );
+}
+
+function AnalysisPageSkeleton() {
+  return (
+    <div className="grid animate-pulse gap-4" aria-label="Loading resume analysis" aria-busy="true">
+      <div className="grid gap-4 lg:grid-cols-[minmax(250px,0.72fr)_minmax(0,1.28fr)]">
+        <div className="min-h-[230px] rounded-xl bg-[#dfe8e3]" />
+        <div className="grid min-h-[230px] content-start gap-4 rounded-xl border border-line bg-surface p-6">
+          <span className="h-3 w-32 rounded bg-[#e9eeea]" />
+          <span className="h-5 w-4/5 rounded bg-[#e9eeea]" />
+          <span className="h-5 w-3/5 rounded bg-[#e9eeea]" />
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {[0, 1, 2, 3].map((item) => (
+          <div className="min-h-[185px] rounded-xl border border-line bg-surface p-5" key={item}>
+            <span className="block h-8 w-36 rounded bg-[#e9eeea]" />
+            <span className="mt-6 block h-3 w-full rounded bg-[#e9eeea]" />
+            <span className="mt-3 block h-3 w-4/5 rounded bg-[#e9eeea]" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function getErrorMessage(error, fallback) {
+  return error.response?.data?.message || error.message || fallback;
 }

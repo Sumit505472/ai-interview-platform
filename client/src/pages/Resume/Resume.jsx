@@ -7,6 +7,7 @@ import {
   FileUp,
   LoaderCircle,
   Plus,
+  Sparkles,
   Trash2,
   UploadCloud,
 } from "lucide-react";
@@ -232,6 +233,12 @@ function ResumeCard({ resume, onDelete }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2 sm:justify-end">
+        <Link
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[7px] border border-[#dce2de] px-3.5 text-xs font-bold text-ink transition hover:bg-[#f1f4f1]"
+          to={`/resume/${resume._id}/analysis`}
+        >
+          <Sparkles size={15} /> AI analysis
+        </Link>
         <Link
           className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[7px] bg-[#eaf1ec] px-3.5 text-xs font-bold text-[#2b604e] transition hover:bg-[#dce9df]"
           to={`/resume/${resume._id}`}

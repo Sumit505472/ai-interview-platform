@@ -10,6 +10,10 @@ import {
   ResumeOverviewSkeleton,
 } from "../../components/dashboard/ResumeOverview";
 import { StatCard, StatSkeleton } from "../../components/dashboard/StatCard";
+import {
+  analyzeResume,
+  getSavedResumeAnalysis,
+} from "../../services/resumeAnalysis";
 
 export function Dashboard() {
   const [dashboard, setDashboard] = useState({
@@ -37,10 +41,7 @@ export function Dashboard() {
       let analysis = null;
       if (latestResume?._id) {
         try {
-          const { data: analysisData } = await api.get(
-            `/api/resume/${latestResume._id}/analysis`,
-          );
-          analysis = analysisData.analysis || null;
+          analysis = await getSavedResumeAnalysis(latestResume._id);
         } catch (analysisError) {
           if (analysisError.response?.status !== 404) throw analysisError;
         }
@@ -68,10 +69,10 @@ export function Dashboard() {
     setAnalyzing(true);
     setAnalysisError("");
     try {
-      const { data } = await api.post(`/api/resume/${resume._id}/analyze`);
+      const analysis = await analyzeResume(resume._id);
       setDashboard((current) => ({
         ...current,
-        analysis: data.analysis || null,
+        analysis,
       }));
     } catch (analysisRequestError) {
       setAnalysisError(
