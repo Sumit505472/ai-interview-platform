@@ -8,9 +8,10 @@ import { Dashboard } from "./pages/Dashboard/Dashboard";
 import { Resume } from "./pages/Resume/Resume";
 import { ResumeDetails } from "./pages/Resume/ResumeDetails";
 import { ResumeAnalysis } from "./pages/ResumeAnalysis/ResumeAnalysis";
+import { HRInterview } from "./pages/Interview/HRInterview";
+import { HRInterviewSession } from "./pages/Interview/HRInterviewSession";
 export default function App() {
   const applicationRoutes = [
-    ["/interviews", "Interviews", "Interview practice coming next."],
     ["/practice", "Practice", "Practice sessions coming next."],
     ["/history", "History", "Your practice history is coming next."],
     ["/profile", "Settings", "Profile and settings are coming next."],
@@ -26,6 +27,8 @@ export default function App() {
         <Route path="/resume" element={<Resume />} />
         <Route path="/resume/:id/analysis" element={<ResumeAnalysis />} />
         <Route path="/resume/:id" element={<ResumeDetails />} />
+        <Route path="/interviews" element={<HRInterview />} />
+        <Route path="/interview/hr/:id" element={<HRInterviewSession />} />
         {applicationRoutes.map(([path, title, description]) => (
           <Route
             key={path}

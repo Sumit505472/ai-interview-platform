@@ -10,7 +10,7 @@ const actions = [
   },
   {
     label: "Start HR Interview",
-    description: "Open the interview area. Practice is coming soon.",
+    description: "Choose your settings and start a mock interview.",
     to: "/interviews",
     icon: MessagesSquare,
   },

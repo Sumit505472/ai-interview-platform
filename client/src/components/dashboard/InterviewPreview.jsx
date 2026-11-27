@@ -1,10 +1,12 @@
-import { Code2, MessagesSquare, Wrench } from "lucide-react";
+import { ArrowRight, Code2, MessagesSquare, Wrench } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const interviewTypes = [
   {
     label: "HR interview",
     description: "Build clear, confident stories for the human side of hiring.",
     icon: MessagesSquare,
+    to: "/interviews",
   },
   {
     label: "Technical interview",
@@ -29,14 +31,20 @@ export function InterviewPreview() {
         <span className="rounded-full border border-[#dfe7e1] bg-surface px-2.5 py-[7px] font-mono text-[10px] text-[#648171] uppercase">Coming soon</span>
       </div>
       <div className="mt-5 grid grid-cols-1 gap-3 min-[701px]:grid-cols-3">
-        {interviewTypes.map(({ label, description, icon: Icon }) => (
+        {interviewTypes.map(({ label, description, icon: Icon, to }) => (
           <article className="rounded-lg border border-[#e0e9e1] bg-surface p-[17px]" key={label}>
             <div className="flex size-9 items-center justify-center rounded-[7px] bg-[#eaf1ec] text-[#397055]">
               <Icon size={20} />
             </div>
             <h3 className="mt-[18px] font-display text-[15px]">{label}</h3>
             <p className="mt-[7px] text-xs leading-[1.55] text-muted">{description}</p>
-            <span className="mt-4 block font-mono text-[10px] text-[#81978a] uppercase">Coming soon</span>
+            {to ? (
+              <Link to={to} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#397055] hover:underline">
+                Configure interview <ArrowRight size={13} />
+              </Link>
+            ) : (
+              <span className="mt-4 block font-mono text-[10px] text-[#81978a] uppercase">Coming soon</span>
+            )}
           </article>
         ))}
       </div>
