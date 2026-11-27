@@ -1,4 +1,4 @@
-import { startHrInterview } from "../services/interview.service.js";
+import { startHrInterview, submitHRAnswer } from "../services/interview.service.js";
 
 export const startHrInterviewController = async (req, res) => {
   try {
@@ -37,6 +37,35 @@ export const startHrInterviewController = async (req, res) => {
       : statusCode === 502
         ? error.message
         : "Unable to start HR interview";
+
+    return res.status(statusCode).json({
+      success: false,
+      message,
+    });
+  }
+};
+
+export const submitHRAnswerController = async (req, res) => {
+  try {
+    const { questionId, answer } = req.body || {};
+    const result = await submitHRAnswer({
+      userId: req.user._id,
+      interviewId: req.params.id,
+      questionId,
+      answer,
+    });
+
+    return res.status(200).json({
+      success: true,
+      interviewId: result.interviewId,
+      questionId: result.questionId,
+      evaluation: result.evaluation,
+    });
+  } catch (error) {
+    const statusCode = error.statusCode || 500;
+    const message = statusCode < 500 || statusCode === 502
+      ? error.message
+      : "Unable to submit interview answer";
 
     return res.status(statusCode).json({
       success: false,
