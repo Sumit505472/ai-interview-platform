@@ -1,4 +1,9 @@
-import { startHrInterview, submitHRAnswer } from "../services/interview.service.js";
+import {
+  advanceHRInterview,
+  getHRInterviewState,
+  startHrInterview,
+  submitHRAnswer,
+} from "../services/interview.service.js";
 
 export const startHrInterviewController = async (req, res) => {
   try {
@@ -70,6 +75,61 @@ export const submitHRAnswerController = async (req, res) => {
     return res.status(statusCode).json({
       success: false,
       message,
+    });
+  }
+};
+
+export const advanceHRInterviewController = async (req, res) => {
+  try {
+    const result = await advanceHRInterview({
+      userId: req.user._id,
+      interviewId: req.params.id,
+    });
+
+    if (result.completed) {
+      return res.status(200).json({
+        success: true,
+        completed: true,
+        interview: result.interview,
+        overallScore: result.overallScore,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      completed: false,
+      interview: result.interview,
+      question: result.question,
+    });
+  } catch (error) {
+    const statusCode = error.statusCode || 500;
+    const message = statusCode < 500 || statusCode === 502
+      ? error.message
+      : "Unable to advance the HR interview";
+
+    return res.status(statusCode).json({
+      success: false,
+      message,
+    });
+  }
+};
+
+export const getHRInterviewStateController = async (req, res) => {
+  try {
+    const result = await getHRInterviewState({
+      userId: req.user._id,
+      interviewId: req.params.id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    const statusCode = error.statusCode || 500;
+    return res.status(statusCode).json({
+      success: false,
+      message: statusCode < 500 ? error.message : "Unable to retrieve interview state",
     });
   }
 };
