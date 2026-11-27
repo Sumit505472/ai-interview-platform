@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   ArrowRight,
   Check,
   Clock3,
   FileText,
+  History,
   LoaderCircle,
   MessagesSquare,
   RotateCw,
@@ -104,6 +105,7 @@ export function HRInterview() {
       <PageHeader
         title="Set up your HR interview"
         description="Choose a difficulty and length, then practice with questions tailored to your experience."
+        action={<Link to="/interviews/history" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[7px] border border-[#dce2de] px-4 text-[13px] font-bold text-ink transition hover:bg-[#f1f4f1]"><History size={15} /> Interview History</Link>}
       />
 
       <form onSubmit={handleSubmit} className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">

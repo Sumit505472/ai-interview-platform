@@ -6,6 +6,7 @@ const routeTitles = {
   "/dashboard": "Dashboard",
   "/resume": "Resume",
   "/interviews": "Interviews",
+  "/interviews/history": "Interview History",
   "/practice": "Practice",
   "/history": "History",
   "/profile": "Settings",
@@ -23,6 +24,8 @@ export function Navbar({ onMenuClick, isSidebarOpen }) {
           : "Resume Details"
         : pathname.startsWith("/interview/hr/")
           ? "HR Mock Interview"
+        : pathname === "/interviews/history"
+          ? "Interview History"
           : /^\/interviews\/[^/]+\/report$/.test(pathname)
             ? "Interview Report"
           : routeTitles[pathname] || "Workspace";

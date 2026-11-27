@@ -31,3 +31,8 @@ export async function getInterviewHistory(params = {}) {
   const { data } = await api.get("/api/interviews/history", { params });
   return data;
 }
+
+export async function getInterviewStats() {
+  const { data } = await api.get("/api/interviews/stats");
+  return data;
+}

@@ -354,6 +354,7 @@ export function HRInterviewSession() {
           <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
             <Link to={`/interviews/${encodeURIComponent(id)}/report`} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[7px] bg-navy px-4 text-[13px] font-bold text-white transition hover:bg-[#234954]">View Detailed Report</Link>
             <Link to="/interviews" className="inline-flex min-h-10 items-center justify-center rounded-[7px] border border-[#dce2de] px-4 text-[13px] font-bold text-ink transition hover:bg-[#f1f4f1]">Return to HR interview setup</Link>
+            <Link to="/interviews/history" className="inline-flex min-h-10 items-center justify-center rounded-[7px] border border-[#dce2de] px-4 text-[13px] font-bold text-ink transition hover:bg-[#f1f4f1]">View Interview History</Link>
           </div>
         </section>
       ) : interview.status === "ABANDONED" ? (

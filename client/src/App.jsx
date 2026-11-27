@@ -14,6 +14,7 @@ import { Loading } from "./components/common/States";
 
 const InterviewReport = lazy(() => import("./pages/Interview/InterviewReport").then((module) => ({ default: module.InterviewReport })));
 const HRInterviewSession = lazy(() => import("./pages/Interview/HRInterviewSession").then((module) => ({ default: module.HRInterviewSession })));
+const InterviewHistory = lazy(() => import("./pages/Interview/InterviewHistory").then((module) => ({ default: module.InterviewHistory })));
 export default function App() {
   const applicationRoutes = [
     ["/practice", "Practice", "Practice sessions coming next."],
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/resume" element={<Resume />} />
         <Route path="/resume/:id/analysis" element={<ResumeAnalysis />} />
         <Route path="/resume/:id" element={<ResumeDetails />} />
+        <Route path="/interviews/history" element={<Suspense fallback={<Loading label="Loading interview history" />}><InterviewHistory /></Suspense>} />
         <Route path="/interviews/:id/report" element={<Suspense fallback={<Loading label="Loading interview report" />}><InterviewReport /></Suspense>} />
         <Route path="/interviews" element={<HRInterview />} />
         <Route path="/interview/hr/:id" element={<Suspense fallback={<Loading label="Loading interview session" />}><HRInterviewSession /></Suspense>} />

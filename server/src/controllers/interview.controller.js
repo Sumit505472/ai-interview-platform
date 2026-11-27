@@ -3,6 +3,7 @@ import {
   getInterviewReport,
   getHRInterviewState,
   getInterviewHistory,
+  getInterviewStats,
   startHrInterview,
   submitHRAnswer,
 } from "../services/interview.service.js";
@@ -164,6 +165,18 @@ export const getInterviewHistoryController = async (req, res) => {
     return res.status(statusCode).json({
       success: false,
       message: statusCode < 500 ? error.message : "Unable to retrieve interview history",
+    });
+  }
+};
+
+export const getInterviewStatsController = async (req, res) => {
+  try {
+    const result = await getInterviewStats({ userId: req.user._id });
+    return res.status(200).json({ success: true, ...result });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve interview statistics",
     });
   }
 };

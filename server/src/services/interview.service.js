@@ -933,6 +933,167 @@ export const getInterviewReport = async ({ userId, interviewId }) => {
   };
 };
 
+const interviewAnswerCountLookup = () => ({
+  $lookup: {
+    from: InterviewAnswer.collection.name,
+    let: { interviewId: "$_id" },
+    pipeline: [
+      { $match: { $expr: { $eq: ["$interview", "$$interviewId"] } } },
+      { $count: "answeredQuestions" },
+    ],
+    as: "answerCount",
+  },
+});
+
+const withAnsweredQuestionCount = () => [
+  interviewAnswerCountLookup(),
+  {
+    $addFields: {
+      answeredQuestions: {
+        $ifNull: [{ $arrayElemAt: ["$answerCount.answeredQuestions", 0] }, 0],
+      },
+    },
+  },
+];
+
+export const getInterviewStats = async ({ userId }) => {
+  const validScore = {
+    $and: [
+      { $eq: ["$status", "COMPLETED"] },
+      { $isNumber: "$overallScore" },
+      { $gte: ["$overallScore", 0] },
+      { $lte: ["$overallScore", 100] },
+    ],
+  };
+
+  const [result = {}] = await Interview.aggregate([
+    // Every stats branch starts with interviews owned by this authenticated user.
+    { $match: { user: userId } },
+    {
+      $facet: {
+        summary: [
+          { $set: { validOverallScore: { $cond: [validScore, "$overallScore", null] } } },
+          {
+            $group: {
+              _id: null,
+              totalInterviews: { $sum: 1 },
+              completedInterviews: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, 1, 0] } },
+              inProgressInterviews: { $sum: { $cond: [{ $eq: ["$status", "IN_PROGRESS"] }, 1, 0] } },
+              abandonedInterviews: { $sum: { $cond: [{ $eq: ["$status", "ABANDONED"] }, 1, 0] } },
+              averageScore: { $avg: "$validOverallScore" },
+              highestScore: { $max: "$validOverallScore" },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              totalInterviews: 1,
+              completedInterviews: 1,
+              inProgressInterviews: 1,
+              abandonedInterviews: 1,
+              averageScore: {
+                $cond: [
+                  { $eq: ["$averageScore", null] },
+                  null,
+                  { $round: ["$averageScore", 2] },
+                ],
+              },
+              highestScore: 1,
+            },
+          },
+        ],
+        performanceTrend: [
+          {
+            $match: {
+              status: "COMPLETED",
+              completedAt: { $type: "date" },
+              $expr: validScore,
+            },
+          },
+          { $sort: { completedAt: -1, _id: -1 } },
+          { $limit: 10 },
+          {
+            $project: {
+              _id: 0,
+              interviewId: "$_id",
+              type: 1,
+              difficulty: 1,
+              overallScore: 1,
+              completedAt: 1,
+            },
+          },
+          { $sort: { completedAt: 1, interviewId: 1 } },
+        ],
+        recentInterviews: [
+          { $sort: { createdAt: -1, _id: -1 } },
+          { $limit: 5 },
+          ...withAnsweredQuestionCount(),
+          {
+            $project: {
+              _id: 0,
+              interviewId: "$_id",
+              type: 1,
+              difficulty: 1,
+              status: 1,
+              totalQuestions: 1,
+              answeredQuestions: 1,
+              overallScore: { $ifNull: ["$overallScore", null] },
+              startedAt: { $ifNull: ["$startedAt", null] },
+              completedAt: { $ifNull: ["$completedAt", null] },
+            },
+          },
+        ],
+        latestInProgressInterview: [
+          { $match: { type: "HR", status: "IN_PROGRESS" } },
+          { $sort: { startedAt: -1, _id: -1 } },
+          { $limit: 1 },
+          ...withAnsweredQuestionCount(),
+          {
+            $project: {
+              _id: 0,
+              interviewId: "$_id",
+              type: 1,
+              difficulty: 1,
+              status: 1,
+              totalQuestions: 1,
+              answeredQuestions: 1,
+              startedAt: { $ifNull: ["$startedAt", null] },
+            },
+          },
+        ],
+        answerTotals: [
+          interviewAnswerCountLookup(),
+          {
+            $group: {
+              _id: null,
+              totalAnsweredQuestions: {
+                $sum: { $ifNull: [{ $arrayElemAt: ["$answerCount.answeredQuestions", 0] }, 0] },
+              },
+            },
+          },
+          { $project: { _id: 0, totalAnsweredQuestions: 1 } },
+        ],
+      },
+    },
+  ]);
+
+  const summary = result.summary?.[0] || {};
+  return {
+    stats: {
+      totalInterviews: summary.totalInterviews ?? 0,
+      completedInterviews: summary.completedInterviews ?? 0,
+      inProgressInterviews: summary.inProgressInterviews ?? 0,
+      abandonedInterviews: summary.abandonedInterviews ?? 0,
+      averageScore: summary.averageScore ?? null,
+      highestScore: summary.highestScore ?? null,
+      totalAnsweredQuestions: result.answerTotals?.[0]?.totalAnsweredQuestions ?? 0,
+    },
+    performanceTrend: result.performanceTrend || [],
+    recentInterviews: result.recentInterviews || [],
+    latestInProgressInterview: result.latestInProgressInterview?.[0] || null,
+  };
+};
+
 const HISTORY_TYPES = ["HR", "TECHNICAL"];
 const HISTORY_STATUSES = ["IN_PROGRESS", "COMPLETED", "ABANDONED"];
 

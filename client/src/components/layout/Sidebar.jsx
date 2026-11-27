@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   BarChart3,
   BrainCircuit,
@@ -13,11 +13,12 @@ const navigationItems = [
   { label: "Resume", to: "/resume", icon: FileText },
   { label: "Interviews", to: "/interviews", icon: Video },
   { label: "Practice", to: "/practice", icon: BrainCircuit },
-  { label: "History", to: "/history", icon: History },
+  { label: "Interview History", to: "/interviews/history", icon: History },
   { label: "Settings", to: "/profile", icon: Settings },
 ];
 
 export function Sidebar({ isOpen, onClose }) {
+  const { pathname } = useLocation();
   return (
     <aside className={`fixed inset-y-0 left-0 z-20 flex min-h-screen w-[min(280px,86vw)] flex-col bg-[#fffdfa] px-4 pb-[18px] pt-[27px] shadow-[14px_0_36px_rgba(23,33,38,0.14)] transition-transform duration-[220ms] ease-out md:relative md:w-[220px] md:translate-x-0 md:shadow-none lg:w-[248px] ${isOpen ? "translate-x-0" : "-translate-x-[105%]"}`}>
       <div className="px-[10px] pb-9 lg:pb-[50px]">
@@ -35,10 +36,14 @@ export function Sidebar({ isOpen, onClose }) {
           <NavLink
             key={to}
             to={to}
+            end={to === "/interviews" || to === "/interviews/history"}
             onClick={onClose}
-            className={({ isActive }) =>
-              `flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors duration-[180ms] ${isActive ? "bg-[#eaf1ec] font-bold text-[#2b604e]" : "text-[#72807d] hover:bg-[#f1f4f1] hover:text-ink"}`
-            }
+            className={() => {
+              const isActive = to === "/interviews"
+                ? pathname === "/interviews" || pathname.startsWith("/interview/hr/") || /^\/interviews\/[^/]+\/report$/.test(pathname)
+                : pathname === to;
+              return `flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors duration-[180ms] ${isActive ? "bg-[#eaf1ec] font-bold text-[#2b604e]" : "text-[#72807d] hover:bg-[#f1f4f1] hover:text-ink"}`;
+            }}
           >
             <Icon size={18} strokeWidth={1.8} />
             <span>{label}</span>

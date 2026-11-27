@@ -179,6 +179,7 @@ export function InterviewReport() {
 
       <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
         <Link to="/dashboard" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[7px] border border-[#dce2de] px-4 text-[13px] font-bold text-ink transition hover:bg-[#f1f4f1]"><ArrowLeft size={15} /> Back to Dashboard</Link>
+        <Link to="/interviews/history" className="inline-flex min-h-10 items-center justify-center rounded-[7px] border border-[#dce2de] px-4 text-[13px] font-bold text-ink transition hover:bg-[#f1f4f1]">View Interview History</Link>
         <Link to="/interviews" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[7px] bg-navy px-4 text-[13px] font-bold text-white transition hover:bg-[#234954]">Start Another Interview <ArrowRight size={15} /></Link>
       </div>
     </div>
